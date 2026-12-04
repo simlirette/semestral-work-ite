@@ -6,7 +6,7 @@
 python test_main.py
 ```
 
-This runs all 82 tests in the `tests/` folder. None of them needs MATLAB.
+This runs all 71 tests in the `tests/` folder. None of them needs MATLAB.
 
 ## How I test the program
 
@@ -26,10 +26,10 @@ text → parser → formatter / confirmation → block_model → matlab_generato
 
 | File | Tests | What it checks |
 |---|---|---|
-| `test_parser.py` | 27 | The equation is read and solved correctly. Wrong equations and wrong initial conditions are refused. |
-| `test_formatter.py` | 17 | The equations are written in math notation: dots for derivatives, y⁽⁴⁾ from the 4th one, fractions. |
-| `test_confirmation.py` | 6 | The question "Is this what you meant?" works with yes, no and wrong answers. |
-| `test_block_model.py` | 17 | The model has the expected blocks, and every block is connected. |
+| `test_parser.py` | 22 | The equation is read and solved correctly. Wrong equations are refused. |
+| `test_formatter.py` | 15 | The equations are written in math notation: dots for derivatives, y⁽⁴⁾ from the 4th one, fractions. |
+| `test_confirmation.py` | 4 | The question "Is this what you meant?" works with yes, no and wrong answers. |
+| `test_block_model.py` | 15 | The model has the expected blocks, and every block is connected. |
 | `test_matlab_generator.py` | 15 | The MATLAB script has one `add_block` per block, one `add_line` per wire, and valid MATLAB text. |
 
 ## Examples of inputs and outputs
@@ -57,13 +57,6 @@ text → parser → formatter / confirmation → block_model → matlab_generato
 
 A single equation has no Mux: u and y each go to their own Scope input. Decimals are always shown as fractions: `0.5y'` gives a Gain `1/2`.
 
-### Initial conditions
-
-| Input | Output |
-|---|---|
-| `y'' + 3y' = u` with `--ic "y(0)=1"` | Shown as y(0) = 1, ẏ(0) = 0. In the script, the Integrator of y starts at 1 and the one of ẏ at 0. |
-| `--ic "y(0)=-2, y'(0)=1/3"` | y(0) = −2, ẏ(0) = 1/3 |
-
 ### Wrong inputs → message
 
 | Input | Message |
@@ -75,9 +68,6 @@ A single equation has no Mux: u and y each go to their own Scope input. Decimals
 | `y'' + foo(y) = u` | Unknown function 'foo'. Supported: abs, sqrt, exp, sin, cos. ... |
 | `y'' + 3y' = u$` | Unsupported character(s): $ |
 | `y' + z' = u ; y' + z' = v` | The equations cannot be solved for the highest derivatives. |
-| `--ic "y''(0)=1"` for `y'' + 3y' = u` | y''(0) cannot be set: the last value you can give for y is y'(0). |
-| `--ic "z(0)=1"` for `y'' + 3y' = u` | 'z' is not a variable of the equation(s). |
-| `--ic "y(0)=a"` | The value of y(0) must be a number, not: a |
 
 ## Tests done by hand
 
@@ -90,7 +80,6 @@ Two things can't be checked by an automatic test, so I check them myself.
 | Equation | What I checked | Result |
 |---|---|---|
 | `3y'' + y' + 2y = u` | Expected blocks, no Mux, the model runs | ✅ |
-| same, with `--ic "y(0)=1"` | The Scope starts at y = 1 | ✅ |
 | `y''' + 5y'' + 2y' + y + z = u ; z'' + z' + z + y = v` | Expected blocks, one Mux per equation, the model runs | ✅ |
 | `y''' + 3y''*abs(y') + 0.5y' + y'^2*y = u` | Expected blocks (an Fcn block u^2 for ẏ²), no Mux, the model runs | ✅ |
 | `2y''' + 5y'' + y' + 2y + z''' + 1.5z'' + 2z' + 2z = u ; 3z''' + 2z'' + 5z' + 2z - y''' - 5y'' - 3y' - 2y = 0` | Expected blocks (Gains 1/2 and 1/3, y⃛ and z⃛ feeding each other's Sum), the model runs with no warning | ✅ |

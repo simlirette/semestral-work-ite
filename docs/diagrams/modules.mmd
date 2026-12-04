@@ -7,7 +7,6 @@ classDiagram
     class parser {
         <<module>>
         parse_system(text) ParsedSystem
-        parse_initial_conditions(text, orders) dict
     }
     class ParsedSystem {
         equations
@@ -17,7 +16,7 @@ classDiagram
     }
     class confirmation {
         <<module>>
-        ask_confirmation(system, conditions) bool
+        ask_confirmation(system) bool
     }
     class formatter {
         <<module>>
@@ -26,7 +25,7 @@ classDiagram
     }
     class block_model {
         <<module>>
-        build_block_model(system, conditions) BlockModel
+        build_block_model(system) BlockModel
     }
     class BlockModel {
         blocks

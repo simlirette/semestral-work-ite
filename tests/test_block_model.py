@@ -28,9 +28,9 @@ EXERCISES = {
 }
 
 
-def model_of(number, initial_conditions=None):
+def model_of(number):
     """Build the block model of one solved exercise."""
-    return build_block_model(parse_system(EXERCISES[number]), initial_conditions)
+    return build_block_model(parse_system(EXERCISES[number]))
 
 
 def kinds(model):
@@ -60,7 +60,7 @@ class TestExpectedBlocks(unittest.TestCase):
                          {"Integrator": 2, "Step": 1, "Gain": 1, "Sum": 1, "Scope": 1})
         self.assertEqual(model.of_kind("Gain")[0].parameters["Gain"], "3")
         total = model.of_kind("Sum")[0]
-        self.assertEqual(total.parameters["Inputs"], "+-")
+        self.assertEqual(total.parameters["Inputs"], "|+-")
         sources = [line.source for line in model.inputs_of(total.name)]
         self.assertEqual(sources, ["Step u", "Gain1"])
 
@@ -75,7 +75,7 @@ class TestExpectedBlocks(unittest.TestCase):
         model = model_of("11")
         last = model.inputs_of("Integrator y'")[0].source
         self.assertEqual(model.block(last).parameters["Gain"], "1/3")
-        self.assertEqual(model.of_kind("Sum")[0].parameters["Inputs"], "+--")
+        self.assertEqual(model.of_kind("Sum")[0].parameters["Inputs"], "|+--")
 
     def test_exercise_2_power_block(self):
         model = model_of("2")
@@ -95,7 +95,7 @@ class TestExpectedBlocks(unittest.TestCase):
         self.assertEqual(kinds(model)["Integrator"], 5)  # 3 for y, 2 for z
         self.assertEqual(kinds(model)["Step"], 2)        # u and v
         signs = [block.parameters["Inputs"] for block in model.of_kind("Sum")]
-        self.assertEqual(sorted(signs), ["+---", "+----"])
+        self.assertEqual(sorted(signs), ["|+---", "|+----"])
 
     def test_exercise_6_derivative_used_as_signal(self):
         """ż, computed by the Sum of the second equation, enters the first Sum."""
@@ -115,16 +115,6 @@ class TestExpectedBlocks(unittest.TestCase):
         y_third = model.inputs_of("Integrator y''")[0].source
         self.assertIn(z_third, [line.source for line in model.inputs_of(y_sum)])
         self.assertIn(y_third, [line.source for line in model.inputs_of(z_sum)])
-
-    def test_initial_conditions(self):
-        model = model_of("1", {("y", 0): 1, ("y", 1): 0.5})
-        self.assertEqual(model.block("Integrator y").parameters["InitialCondition"], "1")
-        self.assertEqual(model.block("Integrator y'").parameters["InitialCondition"], "1/2")
-
-    def test_default_initial_conditions_are_zero(self):
-        model = model_of("10")
-        for block in model.of_kind("Integrator"):
-            self.assertEqual(block.parameters["InitialCondition"], "0")
 
     def test_one_mux_per_equation(self):
         """Exercise 3: Mux [u, y] and Mux [v, z] feed the two Scope inputs."""

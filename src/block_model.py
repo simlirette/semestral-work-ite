@@ -17,7 +17,7 @@ The model follows the usual method for a differential equation in Simulink:
    [u, y].
 
 Block parameters use Simulink's own parameter names (``Gain``,
-``Inputs``, ``InitialCondition``...), so the MATLAB generator can set
+``Inputs``...), so the MATLAB generator can set
 them directly. Nothing here depends on MATLAB.
 """
 
@@ -54,12 +54,12 @@ class Block:
 
     def input_count(self) -> int:
         """Number of input ports this block has."""
-        # Sources have no input. A Sum has one input per sign ("+--" = 3),
+        # Sources have no input. A Sum has one input per sign ("|+--" = 3),
         # Product, Mux and Scope have the number given, everything else has 1.
         if self.kind in ("Step", "Constant"):
             return 0
         if self.kind == "Sum":
-            return len(self.parameters["Inputs"])
+            return len(self.parameters["Inputs"].replace("|", ""))
         if self.kind in ("Product", "Mux"):
             return int(self.parameters["Inputs"])
         if self.kind == "Scope":
@@ -126,14 +126,13 @@ def number_text(value) -> str:
 class _Builder:
     """Creates blocks and lines step by step while walking the equations."""
 
-    def __init__(self, initial_conditions: dict):
-        """Start an empty model; `initial_conditions` are the values by (variable, order)."""
+    def __init__(self):
+        """Start an empty model."""
         self.model = BlockModel()
         self.variables = []  # variable order of the equation being built
         self.signals = {}   # SymPy symbol -> name of the block producing it
         # How many blocks of each kind exist, to number the next one (Gain1, Gain2...).
         self.counters = {}
-        self.initial_conditions = initial_conditions
 
     def add(self, kind: str, prefix: str = "", **parameters) -> str:
         """Add a block and return its name (Gain1, Gain2, ... or a given prefix)."""
@@ -161,10 +160,8 @@ class _Builder:
         first = None
         # From the top down: for y''', the Integrators output y'', then y', then y.
         for k in range(order - 1, -1, -1):
-            # Its starting value: the one the user gave with --ic, or 0.
-            initial = self.initial_conditions.get((name, k), 0)
-            block = self.add("Integrator", f"Integrator {signal_label(name, k)}",
-                             InitialCondition=number_text(initial))
+            # Its starting value is Simulink's default: 0.
+            block = self.add("Integrator", f"Integrator {signal_label(name, k)}")
             # Remember which block outputs this signal, so it can be reused later.
             self.signals[derivative_symbol(name, k)] = block
             # Chain it to the Integrator above it: y'' -> [Integrator] -> y' -> [Integrator] -> y.
@@ -250,26 +247,25 @@ class _Builder:
         # One positive term alone needs no Sum.
         if signs == ["+"]:
             return sources[0]
-        block = self.add("Sum", Inputs="".join(signs))
+        # The "|" leaves the top of the round Sum empty, so the inputs come in
+        # from the left and from below, like on the usual Simulink schemes.
+        block = self.add("Sum", Inputs="|" + "".join(signs))
         for port, source in enumerate(sources, start=1):
             self.connect(source, block, port)
         return block
 
 
-def build_block_model(system: ParsedSystem, initial_conditions: dict = None) -> BlockModel:
+def build_block_model(system: ParsedSystem) -> BlockModel:
     """Build the integrator-based Simulink model of a system of equations.
 
     Args:
         system: Parsed equations from :func:`src.parser.parse_system`.
-        initial_conditions: Optional values at t = 0, keyed by
-            ``(variable, order)``; for example ``{("y", 0): 1, ("y", 1): 0}``
-            means y(0) = 1 and ẏ(0) = 0. Missing values are 0.
 
     Returns:
         The blocks and lines of the model.
     """
     # 1. The Integrator chains first, because almost every term needs them.
-    builder = _Builder(initial_conditions or {})
+    builder = _Builder()
     first_integrator = {name: builder.integrator_chain(name, order)
                         for name, order in system.orders.items()}
 

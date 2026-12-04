@@ -6,7 +6,7 @@ Type a differential equation as plain text, like `2x'' + 0.5x' + 8x = F` for a m
 
 ## How it works
 
-**Input:** the equation, typed in the terminal. Optionally, the starting values of the variables (initial conditions).
+**Input:** the equation, typed in the terminal.
 
 **Outputs:**
 - the equation written back in math notation, in the terminal and in a small window, so you can check it was read correctly;
@@ -42,16 +42,14 @@ This installs [SymPy](https://www.sympy.org), which reads and solves the equatio
 ## Usage
 
 ```bash
-python main.py "EQUATION" [--ic VALUES] [--name NAME] [--output FOLDER] [--no-gui]
+python main.py "EQUATION" [--name NAME] [--output FOLDER]
 ```
 
 | Option | What it does | Default |
 |---|---|---|
 | `EQUATION` | The equation(s), in quotes | (required) |
-| `--ic` | Initial conditions, like `"x(0)=1, x'(0)=0.5"` | all 0 |
 | `--name` | Name of the Simulink model and of the `.slx` file | `my_model` |
 | `--output` | Folder where the MATLAB script is saved | `output` |
-| `--no-gui` | Show the equations in the terminal only, without a window | off |
 
 ### Writing the equation
 
@@ -66,23 +64,11 @@ python main.py "EQUATION" [--ic VALUES] [--name NAME] [--output FOLDER] [--no-gu
 
 Decimals work, but they are always shown as fractions: `0.5x'` is shown as ẋ/2, and its Gain is `1/2`. Writing `(t)` after a variable is allowed: `x''(t) + 3x'(t) = u(t)` is the same as `x'' + 3x' = u`.
 
-### Writing the initial conditions
-
-An initial condition is the value of a variable when the simulation starts (t = 0). Write them like the equation, separated by commas:
-
-```bash
-python main.py "x'' + 0.5x' + 9.81sin(x) = 0" --ic "x(0)=1"
-```
-
-- Each value goes into one Integrator. For a 2nd-order equation, you can give x(0) and x'(0), but not x''(0).
-- Values you don't give are 0.
-- Negative numbers and fractions work: `x(0)=-2, x'(0)=1/3`.
-
 ### Examples
 
 ```bash
 python main.py "2x'' + 0.5x' + 8x = F" --name spring                  # mass on a spring, with friction, pushed by a force F
-python main.py "x'' + 0.5x' + 9.81sin(x) = 0" --ic "x(0)=1" --name pendulum   # pendulum let go at 1 rad
+python main.py "x'' + 0.5x' + 9.81sin(x) = F" --name pendulum         # pendulum with friction, pushed by a force F
 python main.py "y'' + 2y'^3 + y = u"                                  # nonlinear equation
 python main.py "y''' + 5y'' + 2y' + y + z = u ; z'' + z' + z + y = v" # two equations that depend on each other
 ```
@@ -120,7 +106,7 @@ All the tests are in the `tests/` folder. None of them needs MATLAB. How the pro
 
 ```
 src/
-  parser.py            reads the text: equations and initial conditions
+  parser.py            reads the equations from the text
   formatter.py         writes the equations in math notation (window and terminal)
   confirmation.py      shows the equations and asks you to confirm
   block_model.py       turns the equations into Simulink blocks and wires
@@ -140,6 +126,7 @@ test_main.py           runs all the tests
 - An integral inside the equation is not supported.
 - Only math blocks are used (Integrator, Sum, Gain, Product, Abs, Fcn). No Saturation, switches or subsystems, and no Transfer Function block.
 - Simulink places the blocks itself, so with many equations the wires can cross.
+- Every Integrator starts at 0, so all the starting values (initial conditions) are 0. To change one, open its Integrator block in Simulink.
 - Inputs are Step blocks with Simulink's default settings (0, then 1 from t = 1 s), and the simulation lasts 100 s. Both can be changed in Simulink.
 
 ## License

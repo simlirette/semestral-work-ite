@@ -6,7 +6,7 @@ so they look like equations typeset in Word. The user then answers
 y or n in the terminal.
 """
 
-from src.formatter import initial_condition_lines, to_latex, to_text
+from src.formatter import to_latex, to_text
 from src.parser import ParsedSystem
 
 # Sizes of the window text: equations, titles, and the empty border around them.
@@ -15,32 +15,29 @@ _TITLE_SIZE = 11
 _MARGIN = 0.3  # inches
 
 
-def _sections(system: ParsedSystem, conditions, printer_type: str) -> list:
+def _sections(system: ParsedSystem, printer_type: str) -> list:
     """Return the parts to show, as (title, lines) pairs.
 
-    The equations as understood, the equations solved for the highest
-    derivative, and the initial conditions if the user gave some.
+    The equations as understood, then the equations solved for the
+    highest derivative.
     """
     interpreted, solved = to_latex(system) if printer_type == "latex" else to_text(system)
     # "Interpreted equation" for one equation, "Interpreted equations" for several.
     plural = "s" if len(interpreted) > 1 else ""
-    sections = [(f"Interpreted equation{plural}", interpreted),
-                (f"Solved for the highest derivative{plural}", solved)]
-    if conditions is not None:
-        sections.append(("Initial conditions", initial_condition_lines(system, conditions, printer_type)))
-    return sections
+    return [(f"Interpreted equation{plural}", interpreted),
+            (f"Solved for the highest derivative{plural}", solved)]
 
 
-def print_equations(system: ParsedSystem, conditions: dict = None) -> None:
-    """Print the equations (and the initial conditions, if given) in the terminal."""
-    for title, lines in _sections(system, conditions, "text"):
+def print_equations(system: ParsedSystem) -> None:
+    """Print the equations in the terminal."""
+    for title, lines in _sections(system, "text"):
         print(f"\n{title}:")
         for line in lines:
             print(f"    {line}")
     print()
 
 
-def open_window(system: ParsedSystem, conditions: dict = None):
+def open_window(system: ParsedSystem):
     """Draw the equations in a matplotlib window and return the figure.
 
     The window stays open (without blocking the program) until the
@@ -57,7 +54,7 @@ def open_window(system: ParsedSystem, conditions: dict = None):
     title = dict(fontsize=_TITLE_SIZE, color="#555555")
     math = dict(fontsize=_FONT_SIZE, color="black")
     rows = []
-    for heading, lines in _sections(system, conditions, "latex"):
+    for heading, lines in _sections(system, "latex"):
         rows.append((heading, _MARGIN / 2, 0.45, title))
         # The $...$ tells matplotlib the text is math. A fraction needs a taller row.
         rows += [(f"${line}$", _MARGIN, 1.0 if r"\dfrac" in line else 0.6, math) for line in lines]
@@ -89,33 +86,26 @@ def open_window(system: ParsedSystem, conditions: dict = None):
     return figure
 
 
-def ask_confirmation(system: ParsedSystem, use_window: bool = True, ask=input,
-                     conditions: dict = None) -> bool:
+def ask_confirmation(system: ParsedSystem, ask=input) -> bool:
     """Show the equations and ask whether they were understood correctly.
 
     Args:
         system: The parsed equations.
-        use_window: Also draw the equations in a window (default True).
-            If the window cannot be opened, the text version is enough.
         ask: Function used to read the answer; ``input`` by default
             (tests replace it to simulate the user).
-        conditions: Initial conditions given by the user, from
-            :func:`src.parser.parse_initial_conditions`; None if none
-            were given (they are then not shown).
 
     Returns:
         True if the user answered yes, False if no.
     """
     # The terminal text is always shown. The window comes on top of it.
-    print_equations(system, conditions)
+    print_equations(system)
     figure = None
-    if use_window:
-        try:
-            figure = open_window(system, conditions)
-        # If the window can't open (no screen, for example), the text is enough,
-        # so the program goes on instead of crashing.
-        except Exception:  # no display, missing GUI toolkit, ...
-            print("(The equation window could not be opened; check the text above.)\n")
+    try:
+        figure = open_window(system)
+    # If the window can't open (no screen, for example), the text is enough,
+    # so the program goes on instead of crashing.
+    except Exception:  # no display, missing GUI toolkit, ...
+        print("(The equation window could not be opened; check the text above.)\n")
 
     try:
         # Ask again until the answer is y/yes or n/no.

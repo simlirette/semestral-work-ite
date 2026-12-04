@@ -60,9 +60,10 @@ class TestScript(unittest.TestCase):
     def test_blocks_with_parameters(self):
         self.assertIn("add_block('simulink/Math Operations/Gain', [model '/' 'Gain2'], 'Gain', '1/3');",
                       self.script)
-        # Round Sum, with an empty first slot.
-        self.assertIn("'IconShape', 'round', 'Inputs', '|+--'", self.script)
-        self.assertIn("[model '/' 'Integrator y'''], 'InitialCondition', '0'", self.script)
+        # Sum with an empty first slot (round is already Simulink's default shape).
+        self.assertIn("'Inputs', '|+--'", self.script)
+        # An Integrator has no parameter to set: it starts at 0, Simulink's default.
+        self.assertIn("add_block('simulink/Continuous/Integrator', [model '/' 'Integrator y''']);", self.script)
 
     def test_labelled_line(self):
         expected = ("h = add_line(model, 'Gain2/1', 'Integrator y''/1');\n"

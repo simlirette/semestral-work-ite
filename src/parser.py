@@ -54,8 +54,6 @@ _IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 _DERIVATIVE = re.compile(r"([A-Za-z][A-Za-z0-9_]*)('+)")
 # A name followed by "(" (sin(, abs(), to find the functions.
 _FUNCTION_CALL = re.compile(r"([A-Za-z][A-Za-z0-9_]*)\s*\(")
-# One initial condition: a name, apostrophes, (0), =, then a value (y'(0)=0.5).
-_INITIAL_CONDITION = re.compile(r"\s*([A-Za-z][A-Za-z0-9_]*)('*)\s*\(\s*0\s*\)\s*=\s*(.+?)\s*")
 # y'' becomes the symbol y__d2: the name, this mark, then the order.
 _DERIVATIVE_MARK = "__d"
 # Above this number of equations, isolate_equations would take too long
@@ -152,56 +150,6 @@ def parse_system(text: str) -> ParsedSystem:
     # can't be solved.
     solved = _solve_for_highest(equations, orders)
     return ParsedSystem(tuple(equations), orders, tuple(inputs), solved, tuple(pieces))
-
-
-def parse_initial_conditions(text: str, orders: dict) -> dict:
-    """Read the starting values of the variables, written like y(0)=1, y'(0)=0.5.
-
-    Each value goes in one Integrator, so a variable of order n can only
-    get the values of y, y', ... up to n-1 apostrophes. Values not given
-    are 0, like in Simulink.
-
-    Args:
-        text: Values separated by commas, for example ``"y(0)=1, y'(0)=-0.5"``.
-        orders: The unknown variables with their highest order, as in
-            :attr:`ParsedSystem.orders`.
-
-    Returns:
-        The values by ``(variable, order)``, for example
-        ``{("y", 0): 1, ("y", 1): -1/2}``.
-
-    Raises:
-        EquationError: If a value is badly written or has no Integrator.
-    """
-    values = {}
-    # The values are separated by commas: read them one by one.
-    for piece in filter(str.strip, text.split(",")):
-        # Check the shape y'(0)=value, then take the name, the number of
-        # apostrophes (the order) and the value.
-        match = _INITIAL_CONDITION.fullmatch(piece)
-        if not match:
-            raise EquationError(f"Write each initial condition like y(0)=1 or y'(0)=0.5, not: {piece.strip()}")
-        name, order, number = match.group(1), len(match.group(2)), match.group(3)
-        label = name + "'" * order
-        # The value must belong to an unknown, have its own Integrator (an order
-        # below the highest one), and be given only once.
-        if name not in orders:
-            raise EquationError(f"'{name}' is not a variable of the equation(s).")
-        if order >= orders[name]:
-            last = name + "'" * (orders[name] - 1)
-            raise EquationError(f"{label}(0) cannot be set: the last value you can give for {name} is {last}(0).")
-        if (name, order) in values:
-            raise EquationError(f"{label}(0) is given twice.")
-        try:
-            # Read the value with SymPy, so 1/3 and -0.5 work too. Anything that isn't
-            # a plain number is refused.
-            value = parse_expr(number, transformations=_TRANSFORMATIONS)
-        except (SyntaxError, TypeError, ValueError):
-            value = None
-        if value is None or not value.is_number:
-            raise EquationError(f"The value of {label}(0) must be a number, not: {number}")
-        values[(name, order)] = value
-    return values
 
 
 def _parse_equation(text: str) -> sympy.Eq:

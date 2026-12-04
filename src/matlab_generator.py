@@ -53,21 +53,6 @@ def check_model_name(name: str) -> None:
         )
 
 
-def _block_parameters(kind: str, parameters: dict) -> dict:
-    """Adapt block parameters to Simulink.
-
-    Sum blocks are round, with ``|`` as an empty first
-    slot. Mux blocks are drawn as a thin bar.
-    """
-    # Round Sum, the usual look on Simulink schemes. The "|" leaves the first spot of
-    # the circle empty, so the inputs come in from the left and from below.
-    if kind == "Sum":
-        return {"IconShape": "round", "Inputs": "|" + parameters["Inputs"]}
-    if kind == "Mux":
-        return {"Inputs": parameters["Inputs"], "DisplayOption": "bar"}
-    return dict(parameters)
-
-
 def generate_script(model: BlockModel, model_name: str = "my_model",
                     equations: tuple = ()) -> str:
     """Return the text of a MATLAB script that builds `model` in Simulink.
@@ -102,7 +87,7 @@ def generate_script(model: BlockModel, model_name: str = "my_model",
     # add_block('<library path>', [model '/' '<name>'], '<parameter>', '<value>', ...)
     for block in model.blocks:
         arguments = [matlab_string(LIBRARY[block.kind]), f"[model '/' {matlab_string(block.name)}]"]
-        for key, value in _block_parameters(block.kind, block.parameters).items():
+        for key, value in block.parameters.items():
             arguments += [matlab_string(key), matlab_string(value)]
         out.append(f"add_block({', '.join(arguments)});")
 
